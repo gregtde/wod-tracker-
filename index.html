@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d0d0f">
+<title>WOD Tracker</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #0d0d0f;
+    --surface: #17171b;
+    --surface-2: #1f1f25;
+    --border: #2a2a32;
+    --text: #f2f2f4;
+    --muted: #8a8a95;
+    --accent: #e8492f;
+    --accent-dim: #3a1810;
+    --green: #34c759;
+    --gold: #e8b23f;
+    --radius: 14px;
+  }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+  body { padding-bottom: 88px; min-height: 100vh; }
+
+  header {
+    padding: max(env(safe-area-inset-top), 16px) 20px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    position: sticky; top: 0; z-index: 20;
+  }
+  header h1 {
+    font-size: 20px; font-weight: 700; letter-spacing: -0.4px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  header h1 .dot { color: var(--accent); }
+  header p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+  .screen { display: none; padding: 16px 16px 0; animation: fade .2s ease; }
+  .screen.active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  label {
+    display: block; font-size: 12px; font-weight: 600;
+    color: var(--muted); text-transform: uppercase;
+    letter-spacing: 0.5px; margin-bottom: 7px;
+  }
+  input, textarea, select {
+    width: 100%; background: var(--surface-2);
+    border: 1px solid var(--border); border-radius: 10px;
+    color: var(--text); padding: 12px 14px; font-size: 16px;
+    font-family: inherit; outline: none; transition: border-color .15s;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+  ::placeholder { color: #55555f; }
+
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+
+  .btn {
+    width: 100%; background: var(--accent); color: #fff;
+    border: none; border-radius: 12px; padding: 15px;
+    font-size: 16px; font-weight: 700; font-family: inherit;
+    cursor: pointer; transition: transform .1s, opacity .15s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn.ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+  .btn.danger { background: var(--accent-dim); color: var(--accent); }
+  .btn.small { padding: 10px; font-size: 14px; }
+
+  .type-toggle { display: flex; gap: 8px; margin-bottom: 14px; }
+  .type-toggle button {
+    flex: 1; background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--muted); border-radius: 10px; padding: 11px 6px;
+    font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer;
+    transition: all .15s;
+  }
+  .type-toggle button.on { background: var(--accent-dim); color: var(--accent); border-color: var(--accent); }
+
+  .search-bar { position: relative; margin-bottom: 16px; }
+  .search-bar input { padding-left: 42px; }
+  .search-bar .ico {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); font-size: 18px;
+  }
+
+  .entry {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px;
+  }
+  .entry-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .entry h3 { font-size: 16px; font-weight: 700; letter-spacing: -0.2px; }
+  .entry .date { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .entry .desc { font-size: 14px; color: #c4c4cc; margin-top: 6px; white-space: pre-wrap; line-height: 1.45; }
+  .entry .result {
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .chip {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 5px 10px; font-size: 13px; font-weight: 600;
+  }
+  .chip.res { background: var(--accent-dim); color: var(--accent); border-color: transparent; }
+  .chip.pr { background: rgba(232,178,63,.15); color: var(--gold); border-color: transparent; }
+  .entry-actions { display: flex; gap: 8px; margin-top: 12px; }
+
+  .rm-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .rm-card .name { font-size: 15px; font-weight: 700; }
+  .rm-card .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .rm-card .val { font-size: 22px; font-weight: 800; color: var(--gold); letter-spacing: -0.5px; }
+  .rm-card .val span { font-size: 13px; color: var(--muted); font-weight: 600; }
+
+  .empty { text-align: center; padding: 50px 20px; color: var(--muted); }
+  .empty .big { font-size: 40px; margin-bottom: 10px; }
+  .empty p { font-size: 14px; line-height: 1.5; }
+
+  .section-label {
+    font-size: 12px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.6px; margin: 4px 2px 12px;
+  }
+
+  nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(20,20,24,.92); backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    display: flex; padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px);
+    z-index: 30;
+  }
+  nav button {
+    flex: 1; background: none; border: none; color: var(--muted);
+    font-family: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 6px; border-radius: 10px; transition: color .15s;
+  }
+  nav button .ni { font-size: 22px; line-height: 1; }
+  nav button.on { color: var(--accent); }
+
+  .toast {
+    position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--green); color: #fff; padding: 12px 22px; border-radius: 100px;
+    font-size: 14px; font-weight: 700; opacity: 0; pointer-events: none;
+    transition: all .3s; z-index: 50; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.pr { background: var(--gold); }
+
+  .stats { display: flex; gap: 10px; margin-bottom: 16px; }
+  .stat { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; text-align: center; }
+  .stat .n { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
+  .stat .l { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-top: 2px; }
+
+  .banner {
+    border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px;
+    display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.4;
+    border: 1px solid transparent;
+  }
+  .banner .bico { font-size: 22px; line-height: 1; flex-shrink: 0; }
+  .banner b { font-weight: 700; }
+  .banner.ok { background: rgba(52,199,89,.12); border-color: rgba(52,199,89,.3); color: var(--green); }
+  .banner.warn { background: rgba(232,178,63,.12); border-color: rgba(232,178,63,.3); color: var(--gold); }
+  .banner.late { background: var(--accent-dim); border-color: rgba(232,73,47,.4); color: var(--accent); }
+  .banner .sub { color: var(--muted); font-size: 12px; margin-top: 1px; }
+
+  nav button { position: relative; }
+  nav button .warndot {
+    position: absolute; top: 4px; right: calc(50% - 16px);
+    width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+    display: none;
+  }
+  nav button .warndot.show { display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span class="dot">●</span> WOD Tracker</h1>
+  <p id="subtitle">Ton suivi CrossFit</p>
+</header>
+
+<!-- ENREGISTRER -->
+<section class="screen active" id="log">
+  <div class="type-toggle" id="typeToggle">
+    <button data-type="wod" class="on">WOD du jour</button>
+    <button data-type="lift">Force / RM</button>
+    <button data-type="benchmark">Benchmark</button>
+  </div>
+
+  <div class="card">
+    <div class="field">
+      <label id="nameLabel">Nom du WOD</label>
+      <input id="f-name" placeholder="Ex : Fran, AMRAP 12, Back Squat…">
+    </div>
+
+    <div class="field" id="descField">
+      <label>Détail (mouvements, reps, poids)</label>
+      <textarea id="f-desc" placeholder="21-15-9&#10;Thrusters 43 kg&#10;Pull-ups"></textarea>
+    </div>
+
+    <div class="row" id="liftRow" style="display:none;">
+      <div class="field">
+        <label>Charge (kg)</label>
+        <input id="f-weight" type="number" inputmode="decimal" placeholder="100">
+      </div>
+      <div class="field">
+        <label>Reps</label>
+        <input id="f-reps" type="number" inputmode="numeric" placeholder="1">
+      </div>
+    </div>
+
+    <div class="field">
+      <label id="resultLabel">Ton résultat</label>
+      <input id="f-result" placeholder="Ex : 4:32 · 8 tours · 120 kg">
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Date</label>
+        <input id="f-date" type="date">
+      </div>
+      <div class="field">
+        <label>Ressenti (RPE)</label>
+        <select id="f-rpe">
+          <option value="">—</option>
+          <option>Facile</option>
+          <option>Modéré</option>
+          <option>Dur</option>
+          <option>Max effort</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Notes</label>
+      <input id="f-notes" placeholder="Scalé, cassé les reps, etc.">
+    </div>
+  </div>
+
+  <button class="btn" id="saveBtn">Enregistrer</button>
+  <div style="height:16px"></div>
+</section>
+
+<!-- HISTORIQUE -->
+<section class="screen" id="history">
+  <div class="search-bar">
+    <span class="ico">⌕</span>
+    <input id="search" placeholder="Rechercher un WOD, mouvement, date…">
+  </div>
+  <div class="stats" id="stats"></div>
+  <div id="historyList"></div>
+</section>
+
+<!-- RECORDS -->
+<section class="screen" id="records">
+  <div class="section-label">Tes records personnels (RM)</div>
+  <div id="rmList"></div>
+</section>
+
+<!-- SAUVEGARDE -->
+<section class="screen" id="backup">
+  <div id="backupBanner"></div>
+  <div class="section-label">Sauvegarde de tes données</div>
+  <div class="card">
+    <p style="font-size:14px;color:#c4c4cc;line-height:1.5;margin-bottom:16px;">
+      Télécharge un fichier de sauvegarde et garde-le dans Fichiers, iCloud ou par mail.
+      Si tu changes de téléphone ou vides le cache, tu réimportes ce fichier et tout revient.
+    </p>
+    <button class="btn" id="exportBtn" style="margin-bottom:10px;">⬇ Télécharger la sauvegarde</button>
+    <button class="btn ghost" id="importBtn">⬆ Restaurer depuis un fichier</button>
+    <input type="file" id="importFile" accept="application/json,.json" style="display:none;">
+  </div>
+  <div class="card">
+    <div style="font-size:13px;color:var(--muted);line-height:1.6;">
+      <b style="color:var(--text);">Conseil</b> — pense à télécharger une sauvegarde de temps en temps,
+      surtout après une grosse session. Le fichier contient toutes tes séances, résultats et records.
+    </div>
+  </div>
+  <div style="height:16px"></div>
+</section>
+
+<nav id="nav">
+  <button data-screen="log" class="on"><span class="ni">＋</span>Ajouter</button>
+  <button data-screen="history"><span class="ni">≣</span>Historique</button>
+  <button data-screen="records"><span class="ni">★</span>Records</button>
+  <button data-screen="backup"><span class="ni">⇅</span>Sauvegarde<span class="warndot" id="navDot"></span></button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY = 'wod-entries';
+const BKEY = 'wod-last-backup';
+let entries = [];
+let lastBackup = null;
+let currentType = 'wod';
+let editId = null;
+
+async function load() {
+  try {
+    const r = await window.storage.get(KEY);
+    entries = r && r.value ? JSON.parse(r.value) : [];
+  } catch (e) { entries = []; }
+  try {
+    const b = await window.storage.get(BKEY);
+    lastBackup = b && b.value ? b.value : null;
+  } catch (e) { lastBackup = null; }
+}
+async function persist() {
+  try { await window.storage.set(KEY, JSON.stringify(entries)); }
+  catch (e) { toast('Sauvegarde impossible', false); }
+}
+
+function toast(msg, pr) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (pr ? ' pr' : '');
+  setTimeout(() => t.className = 'toast', 1800);
+}
+
+function fmtDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+// ---- Type toggle ----
+document.getElementById('typeToggle').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  currentType = b.dataset.type;
+  [...e.currentTarget.children].forEach(c => c.classList.toggle('on', c === b));
+  const lift = currentType === 'lift';
+  document.getElementById('liftRow').style.display = lift ? 'flex' : 'none';
+  document.getElementById('descField').style.display = lift ? 'none' : 'block';
+  document.getElementById('nameLabel').textContent = lift ? 'Mouvement' : (currentType === 'benchmark' ? 'Nom du benchmark' : 'Nom du WOD');
+  document.getElementById('f-name').placeholder = lift ? 'Ex : Back Squat, Clean, Deadlift…' : 'Ex : Fran, AMRAP 12…';
+  document.getElementById('resultLabel').textContent = lift ? 'Résultat (optionnel)' : 'Ton résultat';
+});
+
+// ---- Save ----
+document.getElementById('saveBtn').addEventListener('click', async () => {
+  const name = document.getElementById('f-name').value.trim();
+  if (!name) { toast('Ajoute un nom', false); return; }
+
+  const weight = parseFloat(document.getElementById('f-weight').value) || null;
+  const reps = parseInt(document.getElementById('f-reps').value) || null;
+
+  const entry = {
+    id: editId || Date.now(),
+    type: currentType,
+    name,
+    desc: document.getElementById('f-desc').value.trim(),
+    weight, reps,
+    result: document.getElementById('f-result').value.trim(),
+    date: document.getElementById('f-date').value || new Date().toISOString().slice(0,10),
+    rpe: document.getElementById('f-rpe').value,
+    notes: document.getElementById('f-notes').value.trim()
+  };
+
+  // PR check for lifts
+  let isPR = false;
+  if (currentType === 'lift' && weight) {
+    const prev = entries.filter(e => e.type === 'lift' && e.name.toLowerCase() === name.toLowerCase() && e.id !== entry.id);
+    const best = prev.reduce((m, e) => (e.weight > m ? e.weight : m), 0);
+    if (weight > best) isPR = true;
+  }
+
+  if (editId) {
+    entries = entries.map(e => e.id === editId ? entry : e);
+    editId = null;
+  } else {
+    entries.unshift(entry);
+  }
+  await persist();
+  clearForm();
+  render();
+  if (isPR) toast('🏆 Nouveau record !', true);
+  else toast('Enregistré ✓', false);
+  switchTo('history');
+});
+
+function clearForm() {
+  ['f-name','f-desc','f-weight','f-reps','f-result','f-notes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-rpe').value = '';
+  document.getElementById('f-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('saveBtn').textContent = 'Enregistrer';
+}
+
+// ---- Edit / Delete ----
+window.editEntry = function(id) {
+  const e = entries.find(x => x.id === id); if (!e) return;
+  editId = id;
+  currentType = e.type;
+  [...document.getElementById('typeToggle').children].forEach(c => c.classList.toggle('on', c.dataset.type === e.type));
+  const lift = e.type === 'lift';
+  document.getElementById('liftRow').style.display = lift ? 'flex' : 'none';
+  document.getElementById('descField').style.display = lift ? 'none' : 'block';
+  document.getElementById('f-name').value = e.name;
+  document.getElementById('f-desc').value = e.desc || '';
+  document.getElementById('f-weight').value = e.weight || '';
+  document.getElementById('f-reps').value = e.reps || '';
+  document.getElementById('f-result').value = e.result || '';
+  document.getElementById('f-date').value = e.date;
+  document.getElementById('f-rpe').value = e.rpe || '';
+  document.getElementById('f-notes').value = e.notes || '';
+  document.getElementById('saveBtn').textContent = 'Mettre à jour';
+  switchTo('log');
+  window.scrollTo(0,0);
+};
+
+window.delEntry = async function(id) {
+  if (!confirm('Supprimer cette entrée ?')) return;
+  entries = entries.filter(e => e.id !== id);
+  await persist();
+  render();
+  toast('Supprimé', false);
+};
+
+// ---- Render history ----
+function render() {
+  renderHistory();
+  renderRecords();
+  renderStats();
+  renderBackupStatus();
+}
+
+function renderBackupStatus() {
+  const banner = document.getElementById('backupBanner');
+  const dot = document.getElementById('navDot');
+  if (!entries.length) { banner.innerHTML = ''; dot.classList.remove('show'); return; }
+
+  if (!lastBackup) {
+    banner.innerHTML = `<div class="banner late"><span class="bico">⚠</span><div><b>Jamais sauvegardé</b><div class="sub">Télécharge un fichier pour sécuriser tes données.</div></div></div>`;
+    dot.classList.add('show');
+    return;
+  }
+
+  const days = Math.floor((Date.now() - new Date(lastBackup).getTime()) / 86400000);
+  const when = days === 0 ? "aujourd'hui" : days === 1 ? 'hier' : `il y a ${days} jours`;
+  let cls, ico, msg;
+  if (days <= 6) { cls = 'ok'; ico = '✓'; msg = 'Données à jour'; dot.classList.remove('show'); }
+  else if (days <= 13) { cls = 'warn'; ico = '⏱'; msg = 'Pense à sauvegarder'; dot.classList.add('show'); }
+  else { cls = 'late'; ico = '⚠'; msg = 'Sauvegarde recommandée'; dot.classList.add('show'); }
+
+  banner.innerHTML = `<div class="banner ${cls}"><span class="bico">${ico}</span><div><b>${msg}</b><div class="sub">Dernière sauvegarde ${when}.</div></div></div>`;
+}
+
+function renderStats() {
+  const wods = entries.filter(e => e.type !== 'lift').length;
+  const prs = new Set(entries.filter(e => e.type === 'lift').map(e => e.name.toLowerCase())).size;
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="n">${entries.length}</div><div class="l">Séances</div></div>
+    <div class="stat"><div class="n">${wods}</div><div class="l">WODs</div></div>
+    <div class="stat"><div class="n">${prs}</div><div class="l">Mouvements</div></div>`;
+}
+
+function renderHistory() {
+  const q = document.getElementById('search').value.toLowerCase().trim();
+  const list = document.getElementById('historyList');
+  let items = entries;
+  if (q) items = entries.filter(e =>
+    e.name.toLowerCase().includes(q) ||
+    (e.desc||'').toLowerCase().includes(q) ||
+    (e.result||'').toLowerCase().includes(q) ||
+    (e.notes||'').toLowerCase().includes(q) ||
+    fmtDate(e.date).toLowerCase().includes(q));
+
+  if (!items.length) {
+    list.innerHTML = `<div class="empty"><div class="big">🏋️</div><p>${q ? 'Aucun résultat pour cette recherche.' : 'Aucune séance enregistrée.<br>Commence par en ajouter une !'}</p></div>`;
+    return;
+  }
+  items = [...items].sort((a,b) => b.date.localeCompare(a.date) || b.id - a.id);
+  list.innerHTML = items.map(e => {
+    const typeLabel = e.type === 'lift' ? 'Force' : e.type === 'benchmark' ? 'Benchmark' : 'WOD';
+    let resultHtml = '';
+    const chips = [];
+    if (e.type === 'lift' && e.weight) chips.push(`<span class="chip res">${e.weight} kg${e.reps ? ' × ' + e.reps : ''}</span>`);
+    if (e.result) chips.push(`<span class="chip res">${escapeHtml(e.result)}</span>`);
+    if (e.rpe) chips.push(`<span class="chip">${e.rpe}</span>`);
+    if (chips.length) resultHtml = `<div class="result">${chips.join('')}</div>`;
+    return `<div class="entry">
+      <div class="entry-top">
+        <h3>${escapeHtml(e.name)}</h3>
+        <span class="date">${fmtDate(e.date)}</span>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:.4px;">${typeLabel}</div>
+      ${e.desc ? `<div class="desc">${escapeHtml(e.desc)}</div>` : ''}
+      ${resultHtml}
+      ${e.notes ? `<div class="desc" style="color:var(--muted);font-style:italic;margin-top:8px;">${escapeHtml(e.notes)}</div>` : ''}
+      <div class="entry-actions">
+        <button class="btn ghost small" onclick="editEntry(${e.id})">Modifier</button>
+        <button class="btn danger small" onclick="delEntry(${e.id})">Suppr.</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ---- Records (RM) ----
+function renderRecords() {
+  const lifts = entries.filter(e => e.type === 'lift' && e.weight);
+  const list = document.getElementById('rmList');
+  if (!lifts.length) {
+    list.innerHTML = `<div class="empty"><div class="big">★</div><p>Aucun record encore.<br>Enregistre une séance de type « Force / RM ».</p></div>`;
+    return;
+  }
+  const byMove = {};
+  lifts.forEach(e => {
+    const k = e.name.toLowerCase();
+    if (!byMove[k] || e.weight > byMove[k].weight) byMove[k] = e;
+  });
+  const sorted = Object.values(byMove).sort((a,b) => b.weight - a.weight);
+  list.innerHTML = sorted.map(e => `
+    <div class="rm-card">
+      <div>
+        <div class="name">${escapeHtml(e.name)}</div>
+        <div class="meta">${e.reps ? e.reps + ' rep' + (e.reps>1?'s':'') + ' · ' : ''}${fmtDate(e.date)}</div>
+      </div>
+      <div class="val">${e.weight}<span> kg</span></div>
+    </div>`).join('');
+}
+
+function escapeHtml(s) {
+  return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ---- Nav ----
+function switchTo(screen) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === screen));
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.screen === screen));
+  window.scrollTo(0,0);
+}
+document.getElementById('nav').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  switchTo(b.dataset.screen);
+});
+document.getElementById('search').addEventListener('input', renderHistory);
+
+// ---- Export / Import ----
+document.getElementById('exportBtn').addEventListener('click', () => {
+  if (!entries.length) { toast('Rien à sauvegarder', false); return; }
+  const payload = { app: 'wod-tracker', version: 1, exportedAt: new Date().toISOString(), entries };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0,10);
+  a.href = url;
+  a.download = `wod-tracker-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  lastBackup = new Date().toISOString();
+  try { window.storage.set(BKEY, lastBackup); } catch (e) {}
+  renderBackupStatus();
+  toast('Sauvegarde téléchargée ✓', false);
+});
+
+document.getElementById('importBtn').addEventListener('click', () => {
+  document.getElementById('importFile').click();
+});
+
+document.getElementById('importFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const data = JSON.parse(reader.result);
+      const imported = Array.isArray(data) ? data : data.entries;
+      if (!Array.isArray(imported)) throw new Error('format');
+
+      const mode = entries.length
+        ? (confirm(`${imported.length} séance(s) trouvée(s).\n\nOK = fusionner avec tes données actuelles\nAnnuler = remplacer tout`) ? 'merge' : 'replace')
+        : 'replace';
+
+      if (mode === 'replace') {
+        entries = imported;
+      } else {
+        const ids = new Set(entries.map(x => x.id));
+        imported.forEach(x => { if (!ids.has(x.id)) entries.push(x); });
+      }
+      await persist();
+      render();
+      switchTo('history');
+      toast('Données restaurées ✓', false);
+    } catch (err) {
+      toast('Fichier invalide', false);
+    }
+    e.target.value = '';
+  };
+  reader.readAsText(file);
+});
+
+// ---- Init ----
+(async () => {
+  document.getElementById('f-date').value = new Date().toISOString().slice(0,10);
+  await load();
+  render();
+})();
+</script>
+</body>
+</html>
